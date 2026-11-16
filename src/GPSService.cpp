@@ -70,6 +70,7 @@ void GPSService::attachToParser(NMEAParser& _parser){
 	$GPGSV		- number of gps satellites in view, satellite ID, elevation,azimuth, and SNR
 	$GPRMC		- time,date, position,course, and speed data
 	$GPVTG		- course and speed information relative to the ground
+	$GPGST		- position error statistics (pseudorange noise)
 	$GPZDA		- 1pps timing message
 	$PSRF150	- gps module "ok to send"
 	*/
@@ -91,7 +92,111 @@ void GPSService::attachToParser(NMEAParser& _parser){
 	_parser.setSentenceHandler("GPVTG", [this](const NMEASentence& nmea){
 		this->read_GPVTG(nmea);
 	});
+	_parser.setSentenceHandler("GPGST", [this](const NMEASentence& nmea){
+		this->read_GPGST(nmea);
+	});
+	_parser.setSentenceHandler("GPZDA", [this](const NMEASentence& nmea){
+		this->read_GPZDA(nmea);
+	});
 
+    // https://anavs.com/knowledgebase/nmea-format/
+
+//    * GP for GPS only solutions
+//    * GL for GLONASS only solutions
+//    * GA for GALILEO only solutions
+//    * GN for multi GNSS solutions
+
+
+    _parser.setSentenceHandler("GLGGA", [this](const NMEASentence& nmea){
+        this->read_GPGGA(nmea);
+    });
+    _parser.setSentenceHandler("GLGSA", [this](const NMEASentence& nmea){
+        this->read_GPGSA(nmea);
+    });
+    _parser.setSentenceHandler("GLGSV", [this](const NMEASentence& nmea){
+        this->read_GPGSV(nmea);
+    });
+    _parser.setSentenceHandler("GLRMC", [this](const NMEASentence& nmea){
+        this->read_GPRMC(nmea);
+    });
+    _parser.setSentenceHandler("GLVTG", [this](const NMEASentence& nmea){
+        this->read_GPVTG(nmea);
+    });
+    _parser.setSentenceHandler("GLGST", [this](const NMEASentence& nmea){
+        this->read_GPGST(nmea);
+    });
+    _parser.setSentenceHandler("GLZDA", [this](const NMEASentence& nmea){
+        this->read_GPZDA(nmea);
+    });
+
+    _parser.setSentenceHandler("GAGGA", [this](const NMEASentence& nmea){
+        this->read_GPGGA(nmea);
+    });
+    _parser.setSentenceHandler("GAGSA", [this](const NMEASentence& nmea){
+        this->read_GPGSA(nmea);
+    });
+    _parser.setSentenceHandler("GAGSV", [this](const NMEASentence& nmea){
+        this->read_GPGSV(nmea);
+    });
+    _parser.setSentenceHandler("GARMC", [this](const NMEASentence& nmea){
+        this->read_GPRMC(nmea);
+    });
+    _parser.setSentenceHandler("GAVTG", [this](const NMEASentence& nmea){
+        this->read_GPVTG(nmea);
+    });
+    _parser.setSentenceHandler("GAGST", [this](const NMEASentence& nmea){
+        this->read_GPGST(nmea);
+    });
+    _parser.setSentenceHandler("GAZDA", [this](const NMEASentence& nmea){
+        this->read_GPZDA(nmea);
+    });
+
+
+    _parser.setSentenceHandler("GNGGA", [this](const NMEASentence& nmea){
+        this->read_GPGGA(nmea);
+    });
+    _parser.setSentenceHandler("GNGSA", [this](const NMEASentence& nmea){
+        this->read_GPGSA(nmea);
+    });
+    _parser.setSentenceHandler("GNGSV", [this](const NMEASentence& nmea){
+        this->read_GPGSV(nmea);
+    });
+    _parser.setSentenceHandler("GNRMC", [this](const NMEASentence& nmea){
+        this->read_GPRMC(nmea);
+    });
+    _parser.setSentenceHandler("GNVTG", [this](const NMEASentence& nmea){
+        this->read_GPVTG(nmea);
+    });
+    _parser.setSentenceHandler("GNGST", [this](const NMEASentence& nmea){
+        this->read_GPGST(nmea);
+    });
+    _parser.setSentenceHandler("GNZDA", [this](const NMEASentence& nmea){
+        this->read_GPZDA(nmea);
+    });
+
+    // GB for BeiDou only solutions
+
+    _parser.setSentenceHandler("GBGGA", [this](const NMEASentence& nmea){
+        this->read_GPGGA(nmea);
+    });
+    _parser.setSentenceHandler("GBGSA", [this](const NMEASentence& nmea){
+        this->read_GPGSA(nmea);
+    });
+    _parser.setSentenceHandler("GBGSV", [this](const NMEASentence& nmea){
+        this->read_GPGSV(nmea);
+    });
+    _parser.setSentenceHandler("GBRMC", [this](const NMEASentence& nmea){
+        this->read_GPRMC(nmea);
+    });
+    _parser.setSentenceHandler("GBVTG", [this](const NMEASentence& nmea){
+        this->read_GPVTG(nmea);
+    });
+    _parser.setSentenceHandler("GBGST", [this](const NMEASentence& nmea){
+        this->read_GPGST(nmea);
+    });
+    _parser.setSentenceHandler("GBZDA", [this](const NMEASentence& nmea){
+        this->read_GPZDA(nmea);
+    });
 }
 
 
@@ -505,6 +610,116 @@ void GPSService::read_GPVTG(const NMEASentence& nmea){
 	catch (NMEAParseError& ex)
 	{
 		NMEAParseError pe("GPS Data Bad Format [$GPVTG] :: " + ex.message, nmea);
+		throw pe;
+	}
+}
+
+void GPSService::read_GPGST(const NMEASentence& nmea){
+	/*  -- EXAMPLE --
+	$GPGST,172814.0,0.006,0.023,0.020,273.6,0.023,0.020,0.031*6A
+
+	Where:
+	GST          Position error statistics
+	[0] 172814.0     UTC time of associated position fix
+	[1] 0.006        RMS value of the pseudorange residuals (meters)
+	[2] 0.023        Error ellipse semi-major axis 1-sigma error (meters)
+	[3] 0.020        Error ellipse semi-minor axis 1-sigma error (meters)
+	[4] 273.6        Error ellipse orientation, degrees from true north
+	[5] 0.023        Latitude 1-sigma error (meters)
+	[6] 0.020        Longitude 1-sigma error (meters)
+	[7] 0.031        Altitude 1-sigma error (meters)
+	[7] *6A          the checksum data, always begins with *
+	*/
+
+	try
+	{
+		if (!nmea.checksumOK()){
+			throw NMEAParseError("Checksum is invalid!");
+		}
+
+		if (nmea.parameters.size() < 8){
+			throw NMEAParseError("GPS data is missing parameters.");
+		}
+
+		// TIMESTAMP
+		this->fix.timestamp.setTime(parseDouble(nmea.parameters[0]));
+
+		// PSEUDORANGE RMS
+		this->fix.rangeRMS = parseDouble(nmea.parameters[1]);
+
+		// ERROR ELLIPSE
+		this->fix.semiMajorError = parseDouble(nmea.parameters[2]);
+		this->fix.semiMinorError = parseDouble(nmea.parameters[3]);
+		this->fix.semiMajorOrientation = parseDouble(nmea.parameters[4]);
+
+		// COMPONENT ERRORS
+		this->fix.latitudeError = parseDouble(nmea.parameters[5]);
+		this->fix.longitudeError = parseDouble(nmea.parameters[6]);
+		this->fix.altitudeError = parseDouble(nmea.parameters[7]);
+
+		this->onUpdate();
+	}
+	catch (NumberConversionError& ex)
+	{
+		NMEAParseError pe("GPS Number Bad Format [$GPGST] :: " + ex.message, nmea);
+		throw pe;
+	}
+	catch (NMEAParseError& ex)
+	{
+		NMEAParseError pe("GPS Data Bad Format [$GPGST] :: " + ex.message, nmea);
+		throw pe;
+	}
+}
+
+void GPSService::read_GPZDA(const NMEASentence& nmea){
+	/*  -- EXAMPLE --
+	$GPZDA,160012.71,11,03,2004,-1,00*7D
+
+	Where:
+	ZDA          Time and date
+	[0] 160012.71    UTC time
+	[1] 11           Day (01 to 31)
+	[2] 03           Month (01 to 12)
+	[3] 2004         Year
+	[4] -1           Local zone hours offset
+	[5] 00           Local zone minutes offset
+	[5] *7D          the checksum data, always begins with *
+	*/
+
+	try
+	{
+		if (!nmea.checksumOK()){
+			throw NMEAParseError("Checksum is invalid!");
+		}
+
+		if (nmea.parameters.size() < 6){
+			throw NMEAParseError("GPS data is missing parameters.");
+		}
+
+		// TIMESTAMP
+		this->fix.timestamp.setTime(parseDouble(nmea.parameters[0]));
+
+		// DATE
+		if (!nmea.parameters[1].empty() && !nmea.parameters[2].empty()
+				&& !nmea.parameters[3].empty()){
+			int64_t day = parseInt(nmea.parameters[1]);
+			int64_t month = parseInt(nmea.parameters[2]);
+			int64_t year = parseInt(nmea.parameters[3]);
+
+			// same ddmmyy format as the RMC date stamp
+			this->fix.timestamp.setDate((int32_t)(day * 10000 + month * 100 + year % 100));
+		}
+
+		this->onUpdate();
+	}
+	catch (NumberConversionError& ex)
+	{
+		NMEAParseError pe("GPS Number Bad Format [$GPZDA] :: " + ex.message, nmea);
+		throw pe;
+	}
+	catch (NMEAParseError& ex)
+	{
+		NMEAParseError pe("GPS Data Bad Format [$GPZDA] :: " + ex.message, nmea);
 		throw pe;
 	}
 }
